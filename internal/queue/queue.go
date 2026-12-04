@@ -91,6 +91,18 @@ func NewPublisher(brokers []string, topic string) *Publisher {
 			// claims safe either way -- this is about locality and
 			// minimal remapping on repartitioning, not correctness.
 			Balancer: NewHashBalancer(),
+			// RequireAll, not kafka-go's zero-value default (RequireNone,
+			// i.e. ack=0 fire-and-forget). With ack=0 the broker never
+			// answers a produce request, so a NotLeaderOrFollower error
+			// (a partition whose leader isn't elected yet, as on a
+			// just-created topic) just drops the connection and
+			// WriteMessages still returns nil: the message is silently
+			// lost. That was the CI hang -- the consumer waited forever
+			// for a message that was never stored. It is also a real
+			// correctness bug: DispatchOutbox marks a row dispatched once
+			// Publish returns nil. With acks the error comes back, and
+			// the Writer's own retries ride out the leader election.
+			RequiredAcks: kafka.RequireAll,
 			// Bounds how long a single publish can block. This matters
 			// beyond the obvious "don't hang forever": DispatchOutbox
 			// calls Publish while holding a Postgres transaction open
