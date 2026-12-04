@@ -73,11 +73,13 @@ jobs:
           ETCD_INITIAL_CLUSTER_TOKEN: orbit-ci
         ports:
           - 2379:2379
-        options: >-
-          --health-cmd "ETCDCTL_API=3 etcdctl --endpoints=http://127.0.0.1:2379 endpoint health"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+        # No --health-cmd on purpose: the quay.io/coreos/etcd image is
+        # distroless (no /bin/sh), and `--health-cmd "<string>"` always runs
+        # as CMD-SHELL, so any health command there fails and marks the
+        # container unhealthy even though etcd is serving. Compose can use
+        # the exec form (["CMD", "etcdctl", ...]); the CLI options cannot.
+        # Readiness is checked from the runner in the preflight step below.
+        options: --no-healthcheck
 
       kafka:
         # Same image and KRaft setup as deploy/compose/docker-compose.yml,
@@ -142,6 +144,11 @@ jobs:
               || { echo "::error::$hostport never came up — integration tests would have silently skipped"; exit 1; }
             echo "ok: $hostport"
           done
+          # etcd has no container healthcheck (see service definition), so
+          # wait for its HTTP /health endpoint to report healthy.
+          timeout 60 bash -c 'until curl -fs http://127.0.0.1:2379/health | grep -q "\"health\":\"true\""; do sleep 1; done' \
+            || { echo "::error::etcd never became healthy on 127.0.0.1:2379"; exit 1; }
+          echo "ok: etcd healthy"
 
       # The test suite assumes its tables already exist (store_test.go
       # TRUNCATEs them in its fixture), and nothing in the app applies
