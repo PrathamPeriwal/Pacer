@@ -73,13 +73,10 @@ jobs:
           ETCD_INITIAL_CLUSTER_TOKEN: orbit-ci
         ports:
           - 2379:2379
-        # No --health-cmd on purpose: the quay.io/coreos/etcd image is
-        # distroless (no /bin/sh), and `--health-cmd "<string>"` always runs
-        # as CMD-SHELL, so any health command there fails and marks the
-        # container unhealthy even though etcd is serving. Compose can use
-        # the exec form (["CMD", "etcdctl", ...]); the CLI options cannot.
-        # Readiness is checked from the runner in the preflight step below.
-        options: --no-healthcheck
+        # No health options: `--health-cmd` runs through a shell and this
+        # image has none, and `--no-healthcheck` makes Actions' docker
+        # inspect template crash on a nil .State.Health. Readiness is
+        # checked from the runner in the preflight step below.
 
       kafka:
         # Same image and KRaft setup as deploy/compose/docker-compose.yml,
