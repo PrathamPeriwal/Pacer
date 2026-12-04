@@ -9,7 +9,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
 // RunsByTenantPrefix returns every run whose job's tenant_id starts with

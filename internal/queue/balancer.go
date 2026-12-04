@@ -6,7 +6,7 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
-	"github.com/PrathamPeriwal/orbit/internal/hashring"
+	"github.com/PrathamPeriwal/Pacer/internal/hashring"
 )
 
 // HashBalancer picks a Kafka partition for each message by consistently

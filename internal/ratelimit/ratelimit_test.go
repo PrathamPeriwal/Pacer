@@ -15,7 +15,7 @@ import (
 func newTestLimiter(t *testing.T, ratePerSecond int) *Limiter {
 	t.Helper()
 
-	addr := os.Getenv("ORBIT_TEST_REDIS_ADDR")
+	addr := os.Getenv("PACER_TEST_REDIS_ADDR")
 	if addr == "" {
 		addr = DefaultDevAddr
 	}

@@ -1,4 +1,4 @@
-// Package store is orbit's data-access layer: the only place that knows
+// Package store is pacer's data-access layer: the only place that knows
 // SQL exists. internal/job stays free of any Postgres import -- domain
 // logic and persistence are separate packages on purpose, so the domain
 // types can be unit-tested with zero database, and swapping storage later
@@ -27,7 +27,7 @@ type Store struct {
 // DefaultDevDSN matches deploy/compose/docker-compose.yml. It's the single
 // source of truth for local-dev connection details -- cmd/scheduler,
 // cmd/worker, and the store's own tests all fall back to this if
-// ORBIT_DATABASE_URL / ORBIT_TEST_DATABASE_URL isn't set. Duplicating this
+// PACER_DATABASE_URL / PACER_TEST_DATABASE_URL isn't set. Duplicating this
 // string in three places is exactly how we ended up debugging a port
 // mismatch earlier (localhost:5432 colliding with a native Postgres
 // install) -- one constant instead means a future port change can't drift.

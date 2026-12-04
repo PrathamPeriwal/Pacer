@@ -1,4 +1,4 @@
-// cmd/scheduler is orbit's scheduling loop: it turns due Jobs into pending
+// cmd/scheduler is pacer's scheduling loop: it turns due Jobs into pending
 // Runs and reclaims leases abandoned by dead workers. It owns no HTTP
 // server and no worker logic -- see cmd/worker for the process that
 // actually executes a Run.
@@ -20,28 +20,28 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/election"
-	"github.com/PrathamPeriwal/orbit/internal/env"
-	"github.com/PrathamPeriwal/orbit/internal/metrics"
-	"github.com/PrathamPeriwal/orbit/internal/queue"
-	"github.com/PrathamPeriwal/orbit/internal/store"
-	"github.com/PrathamPeriwal/orbit/internal/tracing"
+	"github.com/PrathamPeriwal/Pacer/internal/election"
+	"github.com/PrathamPeriwal/Pacer/internal/env"
+	"github.com/PrathamPeriwal/Pacer/internal/metrics"
+	"github.com/PrathamPeriwal/Pacer/internal/queue"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/tracing"
 )
 
 func main() {
-	nodeID := env.Or("ORBIT_NODE_ID", defaultNodeID())
+	nodeID := env.Or("PACER_NODE_ID", defaultNodeID())
 	log.SetPrefix(fmt.Sprintf("[scheduler %s] ", nodeID))
 
-	dsn := env.Or("ORBIT_DATABASE_URL", store.DefaultDevDSN)
-	pollInterval := env.DurationOr("ORBIT_POLL_INTERVAL", 5*time.Second)
-	batchSize := env.IntOr("ORBIT_BATCH_SIZE", 50)
-	etcdEndpoints := strings.Split(env.Or("ORBIT_ETCD_ENDPOINTS", "localhost:2379"), ",")
-	electionKey := env.Or("ORBIT_ELECTION_KEY", "/orbit/scheduler-leader/")
-	electionTTL := env.DurationOr("ORBIT_ELECTION_TTL", 10*time.Second)
-	kafkaBrokers := strings.Split(env.Or("ORBIT_KAFKA_BROKERS", strings.Join(queue.DefaultDevBrokers, ",")), ",")
-	kafkaPartitions := env.IntOr("ORBIT_KAFKA_PARTITIONS", 3)
-	metricsAddr := env.Or("ORBIT_METRICS_ADDR", ":9101")
-	otlpEndpoint := env.Or("ORBIT_OTLP_ENDPOINT", "localhost:4317")
+	dsn := env.Or("PACER_DATABASE_URL", store.DefaultDevDSN)
+	pollInterval := env.DurationOr("PACER_POLL_INTERVAL", 5*time.Second)
+	batchSize := env.IntOr("PACER_BATCH_SIZE", 50)
+	etcdEndpoints := strings.Split(env.Or("PACER_ETCD_ENDPOINTS", "localhost:2379"), ",")
+	electionKey := env.Or("PACER_ELECTION_KEY", "/pacer/scheduler-leader/")
+	electionTTL := env.DurationOr("PACER_ELECTION_TTL", 10*time.Second)
+	kafkaBrokers := strings.Split(env.Or("PACER_KAFKA_BROKERS", strings.Join(queue.DefaultDevBrokers, ",")), ",")
+	kafkaPartitions := env.IntOr("PACER_KAFKA_PARTITIONS", 3)
+	metricsAddr := env.Or("PACER_METRICS_ADDR", ":9101")
+	otlpEndpoint := env.Or("PACER_OTLP_ENDPOINT", "localhost:4317")
 
 	// signal.NotifyContext returns a context that's cancelled the moment
 	// this process receives SIGINT (Ctrl+C) or SIGTERM (what `docker stop`
@@ -55,7 +55,7 @@ func main() {
 
 	// Same non-fatal treatment as metrics.Serve below: an unreachable
 	// Jaeger shouldn't stop this scheduler from campaigning and ticking.
-	shutdownTracing, err := tracing.Init(ctx, "orbit-scheduler", otlpEndpoint)
+	shutdownTracing, err := tracing.Init(ctx, "pacer-scheduler", otlpEndpoint)
 	if err != nil {
 		log.Printf("tracing: %v (continuing without spans)", err)
 	}
@@ -102,7 +102,7 @@ func main() {
 
 	// A failed bind here is logged, not fatal -- running multiple
 	// scheduler replicas on one machine for a local demo means they'd all
-	// try this same default port unless given distinct ORBIT_METRICS_ADDR
+	// try this same default port unless given distinct PACER_METRICS_ADDR
 	// values, and a scheduler whose metrics port lost that race should
 	// still campaign, tick, and dispatch correctly.
 	if err := metrics.Serve(metricsAddr, s.Ping); err != nil {

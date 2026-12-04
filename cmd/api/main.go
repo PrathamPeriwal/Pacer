@@ -1,4 +1,4 @@
-// cmd/api is orbit's only write path into the jobs table that isn't a raw
+// cmd/api is pacer's only write path into the jobs table that isn't a raw
 // SQL statement. Every other phase of this project ran against jobs
 // inserted by hand via psql -- correct for development, not something a
 // real system hands its users. This is that gap closed: create a job,
@@ -21,17 +21,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/env"
-	"github.com/PrathamPeriwal/orbit/internal/metrics"
-	"github.com/PrathamPeriwal/orbit/internal/store"
-	"github.com/PrathamPeriwal/orbit/internal/tracing"
+	"github.com/PrathamPeriwal/Pacer/internal/env"
+	"github.com/PrathamPeriwal/Pacer/internal/metrics"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/tracing"
 )
 
 func main() {
-	dsn := env.Or("ORBIT_DATABASE_URL", store.DefaultDevDSN)
-	addr := env.Or("ORBIT_API_ADDR", ":8080")
-	metricsAddr := env.Or("ORBIT_METRICS_ADDR", ":9103")
-	otlpEndpoint := env.Or("ORBIT_OTLP_ENDPOINT", "localhost:4317")
+	dsn := env.Or("PACER_DATABASE_URL", store.DefaultDevDSN)
+	addr := env.Or("PACER_API_ADDR", ":8080")
+	metricsAddr := env.Or("PACER_METRICS_ADDR", ":9103")
+	otlpEndpoint := env.Or("PACER_OTLP_ENDPOINT", "localhost:4317")
 
 	log.SetPrefix("[api] ")
 
@@ -41,7 +41,7 @@ func main() {
 	// Same non-fatal treatment as cmd/scheduler and cmd/worker: an
 	// unreachable Jaeger shouldn't stop this service from accepting
 	// requests.
-	shutdownTracing, err := tracing.Init(ctx, "orbit-api", otlpEndpoint)
+	shutdownTracing, err := tracing.Init(ctx, "pacer-api", otlpEndpoint)
 	if err != nil {
 		log.Printf("tracing: %v (continuing without spans)", err)
 	}

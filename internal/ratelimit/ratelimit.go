@@ -1,4 +1,4 @@
-// Package ratelimit is orbit's only place that knows Redis exists -- the
+// Package ratelimit is pacer's only place that knows Redis exists -- the
 // same containment principle internal/store applies to Postgres,
 // internal/election to etcd, and internal/queue to Kafka. It does exactly
 // one thing: a per-tenant token bucket, shared across every worker replica
@@ -38,7 +38,7 @@ const DefaultDevAddr = "localhost:6380"
 // keyPrefix namespaces every key this package writes, so a `redis-cli
 // KEYS *` against a shared Redis instance can't be confused for anything
 // else that might use the same instance.
-const keyPrefix = "orbit:ratelimit:"
+const keyPrefix = "pacer:ratelimit:"
 
 // idleTTL bounds how long a tenant's bucket key survives with no traffic.
 // Without this, every tenant that has EVER made one request leaves a
@@ -122,7 +122,7 @@ type Limiter struct {
 // eventually needs, but this project has consistently avoided building
 // abstraction ahead of an actual, current need (see cmd/worker/execute.go's
 // single-function executor for the same stance applied elsewhere); one
-// env var (ORBIT_RATE_LIMIT_PER_TENANT) is exactly the amount of
+// env var (PACER_RATE_LIMIT_PER_TENANT) is exactly the amount of
 // configurability this system currently has a real reason to want.
 // ratePerSecond doubling as both the bucket's capacity and its refill
 // rate means a tenant can burst up to one second's worth of its own

@@ -1,4 +1,4 @@
-// Package election is orbit's only place that knows etcd exists -- the
+// Package election is pacer's only place that knows etcd exists -- the
 // same containment principle as internal/store for Postgres. cmd/scheduler
 // talks to this package's small API; it never touches an etcd client
 // directly.

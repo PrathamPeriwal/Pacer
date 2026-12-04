@@ -33,7 +33,7 @@ beat 2
 leader=$(./demo/leader.sh) || { echo "no leader; is the app profile up?" >&2; exit 1; }
 
 say "CRASH: SIGKILL can't be caught, so nothing gets to resign."
-echo "${dim}  The standby has to outwait a lease nobody is renewing (ORBIT_ELECTION_TTL=10s).${off}"
+echo "${dim}  The standby has to outwait a lease nobody is renewing (PACER_ELECTION_TTL=10s).${off}"
 beat 1
 killed_at=$(date -u +%H:%M:%S)
 run docker kill "$leader"

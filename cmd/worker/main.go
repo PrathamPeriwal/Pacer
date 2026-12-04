@@ -41,41 +41,41 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
-	"github.com/PrathamPeriwal/orbit/internal/env"
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/metrics"
-	"github.com/PrathamPeriwal/orbit/internal/queue"
-	"github.com/PrathamPeriwal/orbit/internal/ratelimit"
-	"github.com/PrathamPeriwal/orbit/internal/store"
-	"github.com/PrathamPeriwal/orbit/internal/tracing"
+	"github.com/PrathamPeriwal/Pacer/internal/env"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/metrics"
+	"github.com/PrathamPeriwal/Pacer/internal/queue"
+	"github.com/PrathamPeriwal/Pacer/internal/ratelimit"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/tracing"
 )
 
 // tracer is cmd/worker's own named tracer -- spans started here (claim,
 // execute) show up nested under the consumer span internal/queue.Consumer.Next
 // started for this message, because they're all given the same ctx chain.
-var tracer = otel.Tracer("orbit/worker")
+var tracer = otel.Tracer("pacer/worker")
 
 func main() {
-	workerID := env.Or("ORBIT_WORKER_ID", defaultWorkerID())
+	workerID := env.Or("PACER_WORKER_ID", defaultWorkerID())
 	log.SetPrefix(fmt.Sprintf("[worker %s] ", workerID))
 
-	dsn := env.Or("ORBIT_DATABASE_URL", store.DefaultDevDSN)
-	lease := env.DurationOr("ORBIT_LEASE", 30*time.Second)
-	sweepInterval := env.DurationOr("ORBIT_SWEEP_INTERVAL", 30*time.Second)
-	sweepBatchSize := env.IntOr("ORBIT_BATCH_SIZE", 10)
-	kafkaBrokers := strings.Split(env.Or("ORBIT_KAFKA_BROKERS", strings.Join(queue.DefaultDevBrokers, ",")), ",")
-	kafkaGroup := env.Or("ORBIT_KAFKA_GROUP", "orbit-workers")
-	redisAddr := env.Or("ORBIT_REDIS_ADDR", ratelimit.DefaultDevAddr)
-	rateLimitPerTenant := env.IntOr("ORBIT_RATE_LIMIT_PER_TENANT", 10)
-	metricsAddr := env.Or("ORBIT_METRICS_ADDR", ":9102")
-	otlpEndpoint := env.Or("ORBIT_OTLP_ENDPOINT", "localhost:4317")
+	dsn := env.Or("PACER_DATABASE_URL", store.DefaultDevDSN)
+	lease := env.DurationOr("PACER_LEASE", 30*time.Second)
+	sweepInterval := env.DurationOr("PACER_SWEEP_INTERVAL", 30*time.Second)
+	sweepBatchSize := env.IntOr("PACER_BATCH_SIZE", 10)
+	kafkaBrokers := strings.Split(env.Or("PACER_KAFKA_BROKERS", strings.Join(queue.DefaultDevBrokers, ",")), ",")
+	kafkaGroup := env.Or("PACER_KAFKA_GROUP", "pacer-workers")
+	redisAddr := env.Or("PACER_REDIS_ADDR", ratelimit.DefaultDevAddr)
+	rateLimitPerTenant := env.IntOr("PACER_RATE_LIMIT_PER_TENANT", 10)
+	metricsAddr := env.Or("PACER_METRICS_ADDR", ":9102")
+	otlpEndpoint := env.Or("PACER_OTLP_ENDPOINT", "localhost:4317")
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	// Same non-fatal treatment as metrics.Serve just below: an unreachable
 	// Jaeger shouldn't stop this worker from claiming and executing runs.
-	shutdownTracing, err := tracing.Init(ctx, "orbit-worker", otlpEndpoint)
+	shutdownTracing, err := tracing.Init(ctx, "pacer-worker", otlpEndpoint)
 	if err != nil {
 		log.Printf("tracing: %v (continuing without spans)", err)
 	}
@@ -102,7 +102,7 @@ func main() {
 	//
 	// A failed bind here is logged, not fatal -- running several worker
 	// replicas on one machine for a local demo means they'd all try this
-	// same default port unless given distinct ORBIT_METRICS_ADDR values,
+	// same default port unless given distinct PACER_METRICS_ADDR values,
 	// and a worker whose metrics port lost that race should still claim
 	// and execute jobs correctly. See internal/metrics.Serve's comment.
 	if err := metrics.Serve(metricsAddr, s.Ping); err != nil {
@@ -212,7 +212,7 @@ func handleRunID(ctx context.Context, s *store.Store, limiter *ratelimit.Limiter
 		// picks it back up once the tenant's bucket has refilled. This
 		// is a deliberate, accepted tradeoff, not an oversight: a
 		// severely rate-limited tenant's runs are retried on
-		// ORBIT_SWEEP_INTERVAL's cadence (default 30s), not near-instant
+		// PACER_SWEEP_INTERVAL's cadence (default 30s), not near-instant
 		// Kafka redelivery. consumeLoop still commits this message's
 		// Kafka offset right after this call returns, so this partition
 		// doesn't stall behind one throttled tenant -- any other
@@ -222,9 +222,9 @@ func handleRunID(ctx context.Context, s *store.Store, limiter *ratelimit.Limiter
 		return
 	}
 
-	claimCtx, claimSpan := tracer.Start(ctx, "orbit.worker claim_run")
+	claimCtx, claimSpan := tracer.Start(ctx, "pacer.worker claim_run")
 	r, ok, err := s.ClaimRun(claimCtx, runID, workerID, lease)
-	claimSpan.SetAttributes(attribute.Bool("orbit.claimed", ok))
+	claimSpan.SetAttributes(attribute.Bool("pacer.claimed", ok))
 	if err != nil {
 		claimSpan.RecordError(err)
 		claimSpan.SetStatus(codes.Error, "claim failed")
@@ -284,7 +284,7 @@ func runOne(ctx context.Context, s *store.Store, workerID string, r job.Run) {
 		return
 	}
 
-	execCtx, execSpan := tracer.Start(ctx, "orbit.worker execute")
+	execCtx, execSpan := tracer.Start(ctx, "pacer.worker execute")
 	start := time.Now()
 	execErr := execute(execCtx, s, r.ID, j.Payload)
 	metrics.ExecutionDuration.Observe(time.Since(start).Seconds())

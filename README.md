@@ -1,6 +1,6 @@
-# orbit
+# pacer
 
-[![ci](https://github.com/PrathamPeriwal/Orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/PrathamPeriwal/Orbit/actions/workflows/ci.yml)
+[![ci](https://github.com/PrathamPeriwal/Pacer/actions/workflows/ci.yml/badge.svg)](https://github.com/PrathamPeriwal/Pacer/actions/workflows/ci.yml)
 
 A distributed job scheduler — the same class of problem Kubernetes' CronJob controller, Temporal, and Airflow solve — built from scratch in Go to demonstrate the mechanics most portfolio projects wave their hands at: leader election, exactly-the-right-amount-of-execution under crashes, safe concurrent claiming with zero external coordination, and message-queue migration done correctly.
 
@@ -8,7 +8,7 @@ No AI, no CRUD, no web frontend. A systems project, built to be defended in an i
 
 ## What it actually does
 
-Define a job with a schedule (`@every 30s`) and a payload. `orbit` fires it on time, retries it on failure, never fires it twice for the same instant, survives a crashed scheduler or worker without losing or duplicating work, spreads execution across however many workers you run, and keeps one tenant's traffic from starving another's — through Postgres, etcd, Kafka, and Redis, with no manual intervention.
+Define a job with a schedule (`@every 30s`) and a payload. `pacer` fires it on time, retries it on failure, never fires it twice for the same instant, survives a crashed scheduler or worker without losing or duplicating work, spreads execution across however many workers you run, and keeps one tenant's traffic from starving another's — through Postgres, etcd, Kafka, and Redis, with no manual intervention.
 
 ## Architecture
 
@@ -208,8 +208,8 @@ Every one of these is implemented and covered by a test that proves the property
 | **Partition-aware message routing** | `internal/queue/balancer.go` (`HashBalancer`) | A job's runs land on the same Kafka partition, and in steady state the same worker. Verified live: 27/27 job-A firings via Kafka to one worker, 28/28 job-B firings to a different one, zero mixing. The one exception, a job-A run on job-B's worker, came from the reconciliation sweep, which bypasses Kafka and its partition affinity entirely. Expected |
 | **Reconciliation as a safety net, not a religion** | `cmd/worker` (`sweepLoop`) | If the outbox/Kafka path is ever down, the original batch-poll claim path still finds the work |
 | **Per-tenant rate limiting without spending retries** | `internal/ratelimit` (Lua-scripted token bucket in Redis), `cmd/worker` (`handleRunID`) | An `EVAL`-atomic token bucket, checked before `ClaimRun` — proven not to over-admit under concurrency in `TestAllowNoOverAdmitConcurrent`, the same "race for one slot" shape as `TestClaimRunsNoDoubleClaim`. A throttled run is deferred to `sweepLoop` rather than `FailRun`, so backpressure never spends one of the run's real `MaxAttempts` |
-| **Metrics as a cross-cutting exception to strict containment** | `internal/metrics` | Verified live: real Prometheus scrape of both binaries via `host.docker.internal`, real Grafana query through its own provisioned datasource proxy — `orbit_runs_claimed_total{path="sweep"}` and `orbit_runs_completed_total{status="succeeded"}` both landed on the exact count of runs observed executing |
-| **Distributed tracing across an async boundary** | `internal/tracing`, `internal/queue/tracing.go` (`kafkaHeaderCarrier`) | HTTP carries trace context in a standard header with middleware to inject and extract it; Kafka has neither. `kafkaHeaderCarrier` bridges OpenTelemetry's `propagation.TextMapCarrier` to `kafka.Header` slices, so a span started in `cmd/scheduler` survives a topic and resumes as the parent of a span in a different `cmd/worker` process. Verified live via Jaeger's API: producer (`orbit.runs publish`) and consumer (`orbit.runs consume`) share one trace ID with correct parent-child linkage, and `claim_run`/`execute` nest underneath |
+| **Metrics as a cross-cutting exception to strict containment** | `internal/metrics` | Verified live: real Prometheus scrape of both binaries via `host.docker.internal`, real Grafana query through its own provisioned datasource proxy — `pacer_runs_claimed_total{path="sweep"}` and `pacer_runs_completed_total{status="succeeded"}` both landed on the exact count of runs observed executing |
+| **Distributed tracing across an async boundary** | `internal/tracing`, `internal/queue/tracing.go` (`kafkaHeaderCarrier`) | HTTP carries trace context in a standard header with middleware to inject and extract it; Kafka has neither. `kafkaHeaderCarrier` bridges OpenTelemetry's `propagation.TextMapCarrier` to `kafka.Header` slices, so a span started in `cmd/scheduler` survives a topic and resumes as the parent of a span in a different `cmd/worker` process. Verified live via Jaeger's API: producer (`pacer.runs publish`) and consumer (`pacer.runs consume`) share one trace ID with correct parent-child linkage, and `claim_run`/`execute` nest underneath |
 | **Two independent self-healing mechanisms composing correctly** | `deploy/k8s/scheduler.yaml` (2 replicas, `PodDisruptionBudget`) | etcd's election and Kubernetes' reconciliation loop solve *different* failure modes and don't know about each other. Verified live on a real `kind` cluster: deleting the leader pod triggered a graceful `Resign`, the etcd-elected standby took over in ~2s, and the Deployment controller independently replaced the deleted pod |
 | **Real load testing surfaces real bugs** | `cmd/loadtest`, `internal/queue.NewPublisher` (`BatchTimeout`) | Seeding 1000 jobs found kafka-go's default 1-second producer linger silently serializing every dispatch. A one-line fix produced a ~9x throughput improvement, with before/after P50/P95/P99 numbers |
 | **"Kill -9 everything" as a literal test plan, not a slogan** | `deploy/compose` (Kafka outage), any running scheduler/worker (SIGKILL) | Three real kills: a worker mid-execution, the leader mid-burst, the broker mid-workload. Each checked against seeded-vs-terminal-count, scoped to the test's own tenant: zero loss, every time. The worker kill greps a distinct per-job token from every worker's log to confirm `execute()` itself, not only the database row, ran exactly once |
@@ -265,7 +265,7 @@ sequenceDiagram
     rect rgb(74, 20, 20)
     Note over A,B: Crash — SIGKILL, no Resign()
     A--xE: keepalives stop
-    Note over E: lease expires after ORBIT_ELECTION_TTL (3s in the demo)
+    Note over E: lease expires after PACER_ELECTION_TTL (3s in the demo)
     E-->>B: elected leader
     Note over A,B: ~3.7s later — measured
     end
@@ -308,21 +308,21 @@ Zero mixing across dozens of firings — every job-A run went to worker 3, every
 
 ## Load and chaos testing
 
-**Why not k6.** k6 measures request/response latency, and nothing in orbit's due-to-completed path is an HTTP request — it's a Postgres poll, an outbox dispatch, and a Kafka hop. Pointing k6 at it would mean building `cmd/api` just to give a load tool something to call, or aiming it at `/metrics`, which says nothing about the workload. `cmd/loadtest` is a plain Go client that seeds jobs through the same `Store` every other binary uses, waits for a terminal run, and reads the results back.
+**Why not k6.** k6 measures request/response latency, and nothing in pacer's due-to-completed path is an HTTP request — it's a Postgres poll, an outbox dispatch, and a Kafka hop. Pointing k6 at it would mean building `cmd/api` just to give a load tool something to call, or aiming it at `/metrics`, which says nothing about the workload. `cmd/loadtest` is a plain Go client that seeds jobs through the same `Store` every other binary uses, waits for a terminal run, and reads the results back.
 
 ```bash
-go run ./cmd/loadtest   # ORBIT_LOADTEST_JOBS (default 1000), ORBIT_LOADTEST_TENANTS (default 20)
+go run ./cmd/loadtest   # PACER_LOADTEST_JOBS (default 1000), PACER_LOADTEST_TENANTS (default 20)
 ```
 
 Latency is reported as three segments, using columns every run already has:
 
 | Segment | Formula | What dominates it |
 |---|---|---|
-| Scheduler lag | `created_at - scheduled_for` | `ORBIT_POLL_INTERVAL` and `ORBIT_BATCH_SIZE`. The materialize ceiling is `batch_size / poll_interval` runs/sec, by construction |
+| Scheduler lag | `created_at - scheduled_for` | `PACER_POLL_INTERVAL` and `PACER_BATCH_SIZE`. The materialize ceiling is `batch_size / poll_interval` runs/sec, by construction |
 | Dispatch + delivery | `started_at - created_at` | Outbox tick + Kafka publish/consume |
 | Execution | `finished_at - started_at` | `execute()` itself |
 
-Jobs are spread across many tenants (`ORBIT_LOADTEST_TENANTS`). A single-tenant burst would measure `internal/ratelimit`'s per-tenant cap, 10/s by default, instead of the pipeline's throughput. That burst is its own measurement, and its one real surprise is in [Known limitations](#known-limitations).
+Jobs are spread across many tenants (`PACER_LOADTEST_TENANTS`). A single-tenant burst would measure `internal/ratelimit`'s per-tenant cap, 10/s by default, instead of the pipeline's throughput. That burst is its own measurement, and its one real surprise is in [Known limitations](#known-limitations).
 
 **A real bug, found by running it.** The first run (1000 jobs, poll_interval=5s, batch_size=50 → a documented ceiling of 10 runs/sec) materialized only 200 jobs in 3 minutes, nowhere near the ~1800 the ceiling predicts. `internal/queue.Publisher`'s `kafka.Writer` never set `BatchTimeout`, so it used kafka-go's default of a full second. `store.DispatchOutbox` calls `Publish` once per row in a sequential loop, and each call blocked on that second of linger with nothing else to batch with — every dispatched run paid ~1s of avoidable, serialized delay. Fixed with one line (`BatchTimeout: 10 * time.Millisecond`):
 
@@ -344,7 +344,7 @@ Three scenarios, each with the invariant decided before running anything: seeded
 
 A terminal `status` row is bookkeeping: a worker killed partway through and a second worker that finished the job look identical in the database. To check the execution itself, each payload carried a distinct message (`execute()` logs `executed: <message>`), and every worker's log was grepped for the killed run's token. **Result: exactly one `executed: verify-token-1` line across all logs, from the surviving worker on attempt 2 — zero from the killed one, whose process died mid-`sleep()`, before reaching the log line.**
 
-**2. SIGKILL the leader scheduler mid-burst.** Seeded 200 jobs, killed the leader (`kill -9`, no `Resign()` — the crash path) after only 100 of 200 had materialized. The standby was elected in ~6-7s, bounded by `ORBIT_ELECTION_TTL` (10s) with no graceful handoff to speed it up, and resumed materializing the other 100 without being told to. **Result: 200/200 succeeded, 0 failed, zero jobs lost across the gap** — the scenario the outbox pattern and the fenced `pending` state exist for.
+**2. SIGKILL the leader scheduler mid-burst.** Seeded 200 jobs, killed the leader (`kill -9`, no `Resign()` — the crash path) after only 100 of 200 had materialized. The standby was elected in ~6-7s, bounded by `PACER_ELECTION_TTL` (10s) with no graceful handoff to speed it up, and resumed materializing the other 100 without being told to. **Result: 200/200 succeeded, 0 failed, zero jobs lost across the gap** — the scenario the outbox pattern and the fenced `pending` state exist for.
 
 **3. Stop Kafka entirely, mid-workload.** Seeded 30 jobs, then `docker stop`'d Kafka. The scheduler logged repeated `dial tcp ...: connection refused` on every dispatch attempt and kept ticking; the worker logged the same on every consume attempt and kept running. Neither crashed. `sweepLoop`'s periodic Postgres-only `SKIP LOCKED` scan never touches Kafka, and it claimed and executed all 30 anyway. **Result: 30/30 succeeded with the broker down for the whole run**, checked via `job_runs` state — the "sweep claimed" log line only prints when a pass finds something, so its absence proves nothing.
 
@@ -359,7 +359,7 @@ docker compose -f deploy/compose/docker-compose.yml --profile app up -d --build 
 
 # Seed a job over real HTTP -- see "API" below for the full contract
 curl -s -X POST http://localhost:8080/jobs -H "Content-Type: application/json" -d \
-  '{"tenant_id":"demo","name":"hello","schedule":"@every 10s","payload":{"message":"hello from orbit"}}'
+  '{"tenant_id":"demo","name":"hello","schedule":"@every 10s","payload":{"message":"hello from pacer"}}'
 
 # Watch it work
 docker compose -f deploy/compose/docker-compose.yml logs -f scheduler worker
@@ -402,7 +402,7 @@ curl -s -X POST http://localhost:8080/jobs -H "Content-Type: application/json" -
   '{"tenant_id":"acme","name":"nightly-report","schedule":"@every 1h","payload":{"message":"hi"}}'
 ```
 
-`concurrency_policy=allow` (the default, and the behavior of every job created before the column existed) starts a new run even if an earlier one for that job is still pending or running. `forbid` skips that occurrence and still advances `next_run_at`, so a slow run does not queue a backlog of the same job behind it. It does not cancel the run already in flight, and it does not change the lease: one run that outlives `ORBIT_LEASE` can still be reaped and executed again. That lease interaction is in [Known limitations](#known-limitations).
+`concurrency_policy=allow` (the default, and the behavior of every job created before the column existed) starts a new run even if an earlier one for that job is still pending or running. `forbid` skips that occurrence and still advances `next_run_at`, so a slow run does not queue a backlog of the same job behind it. It does not cancel the run already in flight, and it does not change the lease: one run that outlives `PACER_LEASE` can still be reaped and executed again. That lease interaction is in [Known limitations](#known-limitations).
 
 A payload with `webhook_url` is the one real side effect. The worker POSTs the payload JSON with `Idempotency-Key` set to the run id, and records success in `webhook_deliveries`. A retry after that record exists does not POST again. The crash window between the POST and that record, and why `409` counts as delivered, is in [Known limitations](#known-limitations). Payloads without `webhook_url` still log, sleep, or fail exactly as before.
 
@@ -446,14 +446,14 @@ The process catches SIGTERM, stops its tick loop, and calls `Resign()` before ex
 docker kill compose-scheduler-1
 ```
 
-SIGKILL cannot be caught, so nothing resigns. The election key survives, held by a process that no longer exists, until its etcd lease expires — up to `ORBIT_ELECTION_TTL` (10s by default). Only then is the standby promoted.
+SIGKILL cannot be caught, so nothing resigns. The election key survives, held by a process that no longer exists, until its etcd lease expires — up to `PACER_ELECTION_TTL` (10s by default). Only then is the standby promoted.
 
 That gap is the price of detecting a death nobody announced, and every lease-based system pays it. A shorter TTL fails over faster but lets a brief etcd hiccup evict a healthy leader; a longer one survives network blips at the cost of a longer silent window.
 
 | | signal | resign? | time to next leader | measured |
 |---|---|---|---|---|
 | `docker stop` | SIGTERM | yes, explicit `Resign()` | bounded by an etcd round-trip | **290 µs** |
-| `docker kill` | SIGKILL | no — process is simply gone | up to `ORBIT_ELECTION_TTL` (10s) | **8.6 s** |
+| `docker kill` | SIGKILL | no — process is simply gone | up to `PACER_ELECTION_TTL` (10s) | **8.6 s** |
 
 Those are from one sitting on a laptop. The ~30,000× gap between them is the point, and it comes from the design. The log lines behind the recording above:
 
@@ -493,7 +493,7 @@ A single-screen, read-only view of live scheduler state, the `k9s`/`lazydocker`-
 - **Jobs** — id, tenant, name, schedule, enabled, and next run time (rendered relative to now, e.g. `in 5s` / `12s ago` — an overdue job is a sign the scheduler is falling behind).
 - **Run status counts** — pending, running, succeeded, failed, scoped to the most recent 500 runs by ID (`RunStatusCounts` in `internal/store/dashboard.go`), not a time window. An `ORDER BY id DESC LIMIT n` scan costs the same at a thousand rows or a hundred million; a `created_at` window would scan every older row to rule it out.
 
-`q` or `ctrl+c` quits. Like the other binaries it's configured entirely by `ORBIT_*` environment variables (`ORBIT_DATABASE_URL`, defaulting to `store.DefaultDevDSN`): no flags, no config file, and it never writes. No job creation or run cancellation from here, the same restraint behind deferring a pluggable executor.
+`q` or `ctrl+c` quits. Like the other binaries it's configured entirely by `PACER_*` environment variables (`PACER_DATABASE_URL`, defaulting to `store.DefaultDevDSN`): no flags, no config file, and it never writes. No job creation or run cancellation from here, the same restraint behind deferring a pluggable executor.
 
 ## Observability
 
@@ -508,27 +508,27 @@ open http://localhost:3001   # Grafana — Prometheus pre-wired as the default d
 
 | Metric | Type | What it proves |
 |---|---|---|
-| `orbit_runs_materialized_total` | counter | Runs actually created by `MaterializeDueRuns` |
-| `orbit_schedule_misfires_total` | counter | Missed occurrences `FastForward` collapsed away — how far behind the scheduler has fallen |
-| `orbit_runs_dispatched_total` | counter | Successful Kafka publishes via the outbox |
-| `orbit_runs_claimed_total{path}` | counter | Claims by path (`kafka` vs `sweep`) — a live number for "reconciliation as a safety net" |
-| `orbit_runs_completed_total{status}` | counter | Outcomes by result (`succeeded` / `retried` / `failed`) |
-| `orbit_runs_rate_limited_total` | counter | Runs deferred because their tenant was over budget |
-| `orbit_runs_skipped_total{reason}` | counter | Occurrences `MaterializeDueRuns` deliberately did not create: `concurrency` (a `forbid` overlap) or `invalid_schedule` (the job was disabled so one bad spec cannot stall the tick) |
-| `orbit_leader_status` | gauge | 1 on the scheduler replica holding leadership, 0 elsewhere. Scrape replicas on distinct ports and a failover shows up as one line dropping while another rises |
-| `orbit_run_execution_duration_seconds` | histogram | Time spent in `execute()` — the raw material for the P50/P95/P99 numbers |
+| `pacer_runs_materialized_total` | counter | Runs actually created by `MaterializeDueRuns` |
+| `pacer_schedule_misfires_total` | counter | Missed occurrences `FastForward` collapsed away — how far behind the scheduler has fallen |
+| `pacer_runs_dispatched_total` | counter | Successful Kafka publishes via the outbox |
+| `pacer_runs_claimed_total{path}` | counter | Claims by path (`kafka` vs `sweep`) — a live number for "reconciliation as a safety net" |
+| `pacer_runs_completed_total{status}` | counter | Outcomes by result (`succeeded` / `retried` / `failed`) |
+| `pacer_runs_rate_limited_total` | counter | Runs deferred because their tenant was over budget |
+| `pacer_runs_skipped_total{reason}` | counter | Occurrences `MaterializeDueRuns` deliberately did not create: `concurrency` (a `forbid` overlap) or `invalid_schedule` (the job was disabled so one bad spec cannot stall the tick) |
+| `pacer_leader_status` | gauge | 1 on the scheduler replica holding leadership, 0 elsewhere. Scrape replicas on distinct ports and a failover shows up as one line dropping while another rises |
+| `pacer_run_execution_duration_seconds` | histogram | Time spent in `execute()` — the raw material for the P50/P95/P99 numbers |
 
-**Verified live**, against real Prometheus and Grafana, and internally consistent. `orbit_runs_materialized_total` and `orbit_runs_dispatched_total` matched exactly. `orbit_runs_claimed_total{path="sweep"}` and `orbit_runs_completed_total{status="succeeded"}` both landed on the same count as the runs observed executing in the logs. `orbit_run_execution_duration_seconds_count` was nonzero on the worker and correctly zero on the scheduler, since execution only happens in one of them. That run was claimed entirely by the reconciliation sweep, because a Kafka consumer-group join outlasted the sweep's next tick — exactly the scenario the sweep exists for, and now a real number. Querying Prometheus directly and through Grafana's datasource proxy returned identical data.
+**Verified live**, against real Prometheus and Grafana, and internally consistent. `pacer_runs_materialized_total` and `pacer_runs_dispatched_total` matched exactly. `pacer_runs_claimed_total{path="sweep"}` and `pacer_runs_completed_total{status="succeeded"}` both landed on the same count as the runs observed executing in the logs. `pacer_run_execution_duration_seconds_count` was nonzero on the worker and correctly zero on the scheduler, since execution only happens in one of them. That run was claimed entirely by the reconciliation sweep, because a Kafka consumer-group join outlasted the sweep's next tick — exactly the scenario the sweep exists for, and now a real number. Querying Prometheus directly and through Grafana's datasource proxy returned identical data.
 
 ### Tracing
 
 `internal/tracing` installs an OpenTelemetry `TracerProvider` in both binaries at startup, exporting to Jaeger over OTLP/gRPC (`deploy/compose` runs `jaegertracing/all-in-one`, which accepts OTLP natively). `cmd/scheduler` starts a **producer** span in `internal/queue.Publisher.Publish` and injects it into the Kafka message's headers; `cmd/worker` extracts it in `Consumer.Next`, starting a **consumer** span as its child, with `claim_run` and `execute` nested one level deeper. Kafka has no standard header slot or middleware for trace context, so `internal/queue/tracing.go`'s `kafkaHeaderCarrier` is what lets a span survive sitting in a topic and resume in a different process.
 
 ```bash
-open http://localhost:16686   # Jaeger UI — search by service (orbit-scheduler / orbit-worker) or trace ID
+open http://localhost:16686   # Jaeger UI — search by service (pacer-scheduler / pacer-worker) or trace ID
 ```
 
-**Verified live**: scheduler and worker running, a job seeded, Jaeger's HTTP API queried directly. `orbit.runs publish` (service `orbit-scheduler`, root span) and `orbit.runs consume` (service `orbit-worker`) shared one trace ID with a correct `CHILD_OF` reference, and `orbit.worker claim_run` / `orbit.worker execute` nested correctly under the consumer span. A real cross-process, cross-Kafka-boundary trace. One gap surfaced along the way: the shared dev topic carries months of backlog, and a couple of old messages reused a run ID from the fresh test after a Postgres reset, so they appear in Jaeger as standalone root spans. That's correct W3C Trace Context behavior for a message with no `traceparent` header; the durable-topic tradeoff behind it is in [Known limitations](#known-limitations).
+**Verified live**: scheduler and worker running, a job seeded, Jaeger's HTTP API queried directly. `pacer.runs publish` (service `pacer-scheduler`, root span) and `pacer.runs consume` (service `pacer-worker`) shared one trace ID with a correct `CHILD_OF` reference, and `pacer.worker claim_run` / `pacer.worker execute` nested correctly under the consumer span. A real cross-process, cross-Kafka-boundary trace. One gap surfaced along the way: the shared dev topic carries months of backlog, and a couple of old messages reused a run ID from the fresh test after a Postgres reset, so they appear in Jaeger as standalone root spans. That's correct W3C Trace Context behavior for a message with no `traceparent` header; the durable-topic tradeoff behind it is in [Known limitations](#known-limitations).
 
 ### Configuration
 
@@ -548,61 +548,61 @@ The Kafka column is the one that bites. `kafka:9092` looks like the obvious comp
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORBIT_NODE_ID` | `<hostname>-<pid>` | Identity used in leader election |
-| `ORBIT_DATABASE_URL` | local dev Postgres | Postgres connection string |
-| `ORBIT_POLL_INTERVAL` | `5s` | How often the leader ticks (materialize, reap, dispatch) |
-| `ORBIT_BATCH_SIZE` | `50` | Max rows processed per tick |
-| `ORBIT_ETCD_ENDPOINTS` | `localhost:2379` | Comma-separated etcd endpoints |
-| `ORBIT_ELECTION_KEY` | `/orbit/scheduler-leader/` | etcd key the leader election runs on |
-| `ORBIT_ELECTION_TTL` | `10s` | Leader session TTL — the failover-speed/flapping-sensitivity tradeoff |
-| `ORBIT_KAFKA_BROKERS` | `localhost:19092` | Comma-separated Kafka brokers |
-| `ORBIT_KAFKA_PARTITIONS` | `3` | Partition count for topic creation |
-| `ORBIT_METRICS_ADDR` | `:9101` | Address the Prometheus `/metrics` endpoint binds to |
-| `ORBIT_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
+| `PACER_NODE_ID` | `<hostname>-<pid>` | Identity used in leader election |
+| `PACER_DATABASE_URL` | local dev Postgres | Postgres connection string |
+| `PACER_POLL_INTERVAL` | `5s` | How often the leader ticks (materialize, reap, dispatch) |
+| `PACER_BATCH_SIZE` | `50` | Max rows processed per tick |
+| `PACER_ETCD_ENDPOINTS` | `localhost:2379` | Comma-separated etcd endpoints |
+| `PACER_ELECTION_KEY` | `/pacer/scheduler-leader/` | etcd key the leader election runs on |
+| `PACER_ELECTION_TTL` | `10s` | Leader session TTL — the failover-speed/flapping-sensitivity tradeoff |
+| `PACER_KAFKA_BROKERS` | `localhost:19092` | Comma-separated Kafka brokers |
+| `PACER_KAFKA_PARTITIONS` | `3` | Partition count for topic creation |
+| `PACER_METRICS_ADDR` | `:9101` | Address the Prometheus `/metrics` endpoint binds to |
+| `PACER_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
 
 **`cmd/worker`**
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORBIT_WORKER_ID` | `<hostname>-<pid>` | Identity used for lease claims |
-| `ORBIT_DATABASE_URL` | local dev Postgres | Postgres connection string |
-| `ORBIT_LEASE` | `30s` | How long a claimed run is held before it's considered abandoned |
-| `ORBIT_SWEEP_INTERVAL` | `30s` | How often the reconciliation sweep runs |
-| `ORBIT_BATCH_SIZE` | `10` | Max rows the sweep claims per pass |
-| `ORBIT_KAFKA_BROKERS` | `localhost:19092` | Comma-separated Kafka brokers |
-| `ORBIT_KAFKA_GROUP` | `orbit-workers` | Consumer group — all workers should share this |
-| `ORBIT_REDIS_ADDR` | `localhost:6380` | Redis address backing the per-tenant rate limiter |
-| `ORBIT_RATE_LIMIT_PER_TENANT` | `10` | Token bucket capacity and refill rate, requests/sec, one ceiling for every tenant. See [Known limitations](#known-limitations) |
-| `ORBIT_METRICS_ADDR` | `:9102` | Address the Prometheus `/metrics` endpoint binds to — different default from `cmd/scheduler` so running one of each locally doesn't collide |
-| `ORBIT_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
+| `PACER_WORKER_ID` | `<hostname>-<pid>` | Identity used for lease claims |
+| `PACER_DATABASE_URL` | local dev Postgres | Postgres connection string |
+| `PACER_LEASE` | `30s` | How long a claimed run is held before it's considered abandoned |
+| `PACER_SWEEP_INTERVAL` | `30s` | How often the reconciliation sweep runs |
+| `PACER_BATCH_SIZE` | `10` | Max rows the sweep claims per pass |
+| `PACER_KAFKA_BROKERS` | `localhost:19092` | Comma-separated Kafka brokers |
+| `PACER_KAFKA_GROUP` | `pacer-workers` | Consumer group — all workers should share this |
+| `PACER_REDIS_ADDR` | `localhost:6380` | Redis address backing the per-tenant rate limiter |
+| `PACER_RATE_LIMIT_PER_TENANT` | `10` | Token bucket capacity and refill rate, requests/sec, one ceiling for every tenant. See [Known limitations](#known-limitations) |
+| `PACER_METRICS_ADDR` | `:9102` | Address the Prometheus `/metrics` endpoint binds to — different default from `cmd/scheduler` so running one of each locally doesn't collide |
+| `PACER_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
 
 **`cmd/api`**
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORBIT_DATABASE_URL` | local dev Postgres | Postgres connection string |
-| `ORBIT_API_ADDR` | `:8080` | Address the HTTP API binds to |
-| `ORBIT_METRICS_ADDR` | `:9103` | Address the Prometheus `/metrics` endpoint (and `/healthz`/`/readyz`) binds to |
-| `ORBIT_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
+| `PACER_DATABASE_URL` | local dev Postgres | Postgres connection string |
+| `PACER_API_ADDR` | `:8080` | Address the HTTP API binds to |
+| `PACER_METRICS_ADDR` | `:9103` | Address the Prometheus `/metrics` endpoint (and `/healthz`/`/readyz`) binds to |
+| `PACER_OTLP_ENDPOINT` | `localhost:4317` | Jaeger's OTLP/gRPC receiver address |
 
 **`cmd/tui`**
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ORBIT_DATABASE_URL` | local dev Postgres | Postgres connection string |
-| `ORBIT_TUI_REFRESH_INTERVAL` | `2s` | How often the dashboard polls the store |
-| `ORBIT_TUI_JOB_LIMIT` | `50` | Max jobs shown in the table |
-| `ORBIT_TUI_RUN_WINDOW` | `500` | How many of the most recent runs the status counts are scoped to |
+| `PACER_DATABASE_URL` | local dev Postgres | Postgres connection string |
+| `PACER_TUI_REFRESH_INTERVAL` | `2s` | How often the dashboard polls the store |
+| `PACER_TUI_JOB_LIMIT` | `50` | Max jobs shown in the table |
+| `PACER_TUI_RUN_WINDOW` | `500` | How many of the most recent runs the status counts are scoped to |
 
 ## Kubernetes
 
 `deploy/k8s` has real Deployment, Service, ConfigMap, Secret, PodDisruptionBudget, and HorizontalPodAutoscaler manifests for `cmd/scheduler`, `cmd/worker`, and `cmd/api`. It isn't `deploy/compose`'s infra re-packaged as YAML. Postgres, etcd, Kafka, Redis, and Jaeger stay where `deploy/compose` already runs them; in a real deployment they'd be managed services (RDS, MSK, ElastiCache) or their maintainers' Helm charts, not hand-rolled StatefulSets. `deploy/docker/{scheduler,worker,api}.Dockerfile` are multi-stage builds onto `gcr.io/distroless/static-debian12`: no shell, no package manager, nothing for a CVE scanner to flag but the binary's own dependencies.
 
 ```bash
-kind create cluster --name orbit
-docker build -f deploy/docker/scheduler.Dockerfile -t orbit-scheduler:dev .
-docker build -f deploy/docker/worker.Dockerfile -t orbit-worker:dev .
-kind load docker-image orbit-scheduler:dev orbit-worker:dev --name orbit
+kind create cluster --name pacer
+docker build -f deploy/docker/scheduler.Dockerfile -t pacer-scheduler:dev .
+docker build -f deploy/docker/worker.Dockerfile -t pacer-worker:dev .
+kind load docker-image pacer-scheduler:dev pacer-worker:dev --name pacer
 kubectl apply -k deploy/k8s
 ```
 
@@ -657,13 +657,13 @@ Every `internal/` package is a hard boundary: the Go compiler itself blocks anyt
 - **`cmd/worker` has a per-run N+1 query.** `GetJob` runs after every claim to fetch the payload. Fine at current batch sizes; fold it into the claim query if it ever becomes a hot path.
 - **No pluggable executor.** `cmd/worker/execute.go` is one function, not an `Executor` interface with a registry. A `webhook_url` payload is a second shape inside that function, an idempotent POST, not a plugin system. The interface appears when a third kind forces a real split.
 - **Webhook delivery is at-least-once across the POST itself.** `webhook_deliveries` stops a retry from POSTing again once success is recorded. Die after the server accepts the POST and before that row is marked, and the next attempt POSTs again with the same `Idempotency-Key`. Closing the window for real requires the receiver to store the key, which is why `409` counts as success. Payloads without `webhook_url` still only log, sleep, or fail.
-- **Rate limiting is one shape for every tenant.** `ORBIT_RATE_LIMIT_PER_TENANT` sets a single requests/sec ceiling applied uniformly to every tenant's bucket. A database-backed, per-tenant limit is the natural next step once real tenant traffic makes it a genuine need.
+- **Rate limiting is one shape for every tenant.** `PACER_RATE_LIMIT_PER_TENANT` sets a single requests/sec ceiling applied uniformly to every tenant's bucket. A database-backed, per-tenant limit is the natural next step once real tenant traffic makes it a genuine need.
 - **A rate-limited run waits for the sweep, not instant redelivery.** A throttled run never goes through `FailRun`, since that would spend a real retry attempt on pure backpressure. It stays `pending` and is retried on `sweepLoop`'s interval (default 30s), so a throttled tenant drains slower than a healthy one, on purpose.
-- **`sweepLoop` doesn't enforce the rate limit.** `ClaimRuns` claims up to `ORBIT_BATCH_SIZE` pending runs regardless of tenant, with no call into `internal/ratelimit`. Intentional: the sweep is what *drains* a throttled tenant's backlog, and gating it too would stall that tenant forever. A tenant sitting in the sweep's batch does briefly run unmetered.
+- **`sweepLoop` doesn't enforce the rate limit.** `ClaimRuns` claims up to `PACER_BATCH_SIZE` pending runs regardless of tenant, with no call into `internal/ratelimit`. Intentional: the sweep is what *drains* a throttled tenant's backlog, and gating it too would stall that tenant forever. A tenant sitting in the sweep's batch does briefly run unmetered.
 - **The rate limiter fails open if Redis is unreachable.** `cmd/worker` logs it loudly and lets the run proceed, favoring availability of the Kafka fast path over strict enforcement (see `handleRunID`). A Redis outage means tenants are temporarily unlimited.
 - **`cmd/tui` shows jobs and run counts, not the leader or which worker ran what.** `internal/election` has no read-only "who's leader" query yet, and `job_runs.claimed_by` isn't surfaced. Both are natural additions to `internal/store/dashboard.go` and `internal/election`, deferred because the jobs and run-status view already proves live visibility.
-- **The dev Kafka topic (`orbit.runs`) is durable and never purged.** Months of local testing leave backlog behind, and a Postgres reset leaves it referencing run IDs that no longer exist. Harmless: `GetRunTenant` returns `not found` and the message is skipped, while messages predating tracing show up in Jaeger as root spans with no parent. `internal/queue`'s tests sidestep this with a disposable per-test topic (`queue_test.go`); the production topic is meant to be long-lived, so the accepted tradeoff is periodic manual cleanup with `docker compose down -v` or by recreating the topic.
-- **`ORBIT_LEASE` must exceed your slowest job, or the reaper fights healthy work.** Found during load testing: putting every job under one tenant makes execution exceed the 30s default lease and triggers repeated reap-and-retry cycles with zero worker crashes. `ReapExpiredLeases` can't tell "abandoned" from "still running, just slow." `concurrency_policy=forbid` stops the *next* occurrence; it doesn't protect the run already in flight. The lease has to expire on some timeout, so this is configuration, not a bug.
+- **The dev Kafka topic (`pacer.runs`) is durable and never purged.** Months of local testing leave backlog behind, and a Postgres reset leaves it referencing run IDs that no longer exist. Harmless: `GetRunTenant` returns `not found` and the message is skipped, while messages predating tracing show up in Jaeger as root spans with no parent. `internal/queue`'s tests sidestep this with a disposable per-test topic (`queue_test.go`); the production topic is meant to be long-lived, so the accepted tradeoff is periodic manual cleanup with `docker compose down -v` or by recreating the topic.
+- **`PACER_LEASE` must exceed your slowest job, or the reaper fights healthy work.** Found during load testing: putting every job under one tenant makes execution exceed the 30s default lease and triggers repeated reap-and-retry cycles with zero worker crashes. `ReapExpiredLeases` can't tell "abandoned" from "still running, just slow." `concurrency_policy=forbid` stops the *next* occurrence; it doesn't protect the run already in flight. The lease has to expire on some timeout, so this is configuration, not a bug.
 
 ## Roadmap
 

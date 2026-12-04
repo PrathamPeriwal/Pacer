@@ -1,4 +1,4 @@
-// Package metrics is orbit's only place that imports Prometheus's client
+// Package metrics is pacer's only place that imports Prometheus's client
 // library -- same containment principle as internal/store for Postgres,
 // internal/election for etcd, internal/queue for Kafka, and
 // internal/ratelimit for Redis.
@@ -33,7 +33,7 @@ var (
 	// RunsMaterialized counts every run MaterializeDueRuns actually
 	// creates -- not every tick, only the ticks that found real work.
 	RunsMaterialized = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "orbit_runs_materialized_total",
+		Name: "pacer_runs_materialized_total",
 		Help: "Total runs created by MaterializeDueRuns.",
 	})
 
@@ -43,13 +43,13 @@ var (
 	// ("swap for a real counter in the observability phase") rather than
 	// leaving that promise unresolved now that this phase has arrived.
 	ScheduleMisfires = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "orbit_schedule_misfires_total",
+		Name: "pacer_schedule_misfires_total",
 		Help: "Total missed schedule occurrences collapsed by FastForward.",
 	})
 
 	// RunsDispatched counts successful Kafka publishes via the outbox.
 	RunsDispatched = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "orbit_runs_dispatched_total",
+		Name: "pacer_runs_dispatched_total",
 		Help: "Total runs successfully published to Kafka via the outbox.",
 	})
 
@@ -60,14 +60,14 @@ var (
 	// net, not a religion" -- the sweep counter should normally sit near
 	// zero and only climb when the Kafka path is actually missing work.
 	RunsClaimed = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "orbit_runs_claimed_total",
+		Name: "pacer_runs_claimed_total",
 		Help: "Total runs claimed, labeled by claim path.",
 	}, []string{"path"})
 
 	// RunsCompleted is labeled by outcome: "succeeded", "retried" (sent
 	// back to pending with attempts remaining), or "failed" (terminal).
 	RunsCompleted = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "orbit_runs_completed_total",
+		Name: "pacer_runs_completed_total",
 		Help: "Total runs that reached an outcome, labeled by result.",
 	}, []string{"status"})
 
@@ -76,7 +76,7 @@ var (
 	// reason=invalid_schedule is a stored spec that no longer parses, which
 	// disables that job instead of failing the whole tick.
 	RunsSkipped = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "orbit_runs_skipped_total",
+		Name: "pacer_runs_skipped_total",
 		Help: "Occurrences MaterializeDueRuns skipped, labeled by reason.",
 	}, []string{"reason"})
 
@@ -86,7 +86,7 @@ var (
 	// from the rate-limiting phase; now it's a number you can graph
 	// instead of grepping logs for.
 	RunsRateLimited = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "orbit_runs_rate_limited_total",
+		Name: "pacer_runs_rate_limited_total",
 		Help: "Total runs deferred because their tenant was over its rate limit.",
 	})
 
@@ -96,7 +96,7 @@ var (
 	// failover visible as it happens: one line drops to 0, another rises
 	// to 1, at the same moment the logs say "elected leader."
 	LeaderStatus = promauto.NewGauge(prometheus.GaugeOpts{
-		Name: "orbit_leader_status",
+		Name: "pacer_leader_status",
 		Help: "1 if this scheduler instance currently holds leadership, 0 otherwise.",
 	})
 
@@ -105,7 +105,7 @@ var (
 	// (5ms to 10s) is a reasonable default for a job scheduler where most
 	// payloads are expected to run in well under a second.
 	ExecutionDuration = promauto.NewHistogram(prometheus.HistogramOpts{
-		Name:    "orbit_run_execution_duration_seconds",
+		Name:    "pacer_run_execution_duration_seconds",
 		Help:    "Time spent executing a run's payload.",
 		Buckets: prometheus.DefBuckets,
 	})
@@ -122,7 +122,7 @@ var (
 // shouldn't take down the core loop" reasoning behind the rate limiter
 // failing open on a Redis outage. This matters concretely here: running
 // several worker replicas on one machine for a local demo means they'd
-// all try the same default ORBIT_METRICS_ADDR unless given distinct
+// all try the same default PACER_METRICS_ADDR unless given distinct
 // values, and a scheduler or worker whose metrics port lost that race
 // should still schedule and execute jobs correctly.
 // It also serves two probe endpoints on the same listener, because

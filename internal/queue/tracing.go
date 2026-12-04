@@ -12,7 +12,7 @@ import (
 // documented on internal/metrics: the OpenTelemetry API is designed to be
 // used from anywhere once the provider exists, the same way business logic
 // calls a Prometheus counter directly rather than through a wrapper.
-var tracer = otel.Tracer("orbit/queue")
+var tracer = otel.Tracer("pacer/queue")
 
 // kafkaHeaderCarrier bridges OpenTelemetry's propagation.TextMapCarrier
 // interface (Get/Set/Keys over string key-value pairs) to a Kafka

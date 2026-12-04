@@ -1,4 +1,4 @@
-// Package queue is orbit's only place that knows Kafka exists -- the same
+// Package queue is pacer's only place that knows Kafka exists -- the same
 // containment principle as internal/store for Postgres and
 // internal/election for etcd. It knows nothing about job scheduling: it
 // publishes and consumes "a run is ready to be worked on" messages, full
@@ -22,14 +22,14 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.27.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
-// RunsTopic is the single topic orbit dispatches run-ready notifications
+// RunsTopic is the single topic pacer dispatches run-ready notifications
 // on. Partition count is set once, at topic creation (see EnsureTopic) --
 // it's the unit of parallelism for consumer groups, so it has to be
 // decided before there's meaningful traffic to fan out.
-const RunsTopic = "orbit.runs"
+const RunsTopic = "pacer.runs"
 
 // DefaultDevBrokers matches deploy/compose/docker-compose.yml (host port
 // 19092, not the default 9092 -- see the compose file for why). Same
@@ -108,7 +108,7 @@ func NewPublisher(brokers []string, topic string) *Publisher {
 			// a full second of pure linger, serialized, with nothing
 			// else to batch with. A load test seeding 1000 due jobs
 			// materialized only ~200 in 3 minutes, an order of
-			// magnitude under the ORBIT_BATCH_SIZE/ORBIT_POLL_INTERVAL
+			// magnitude under the PACER_BATCH_SIZE/PACER_POLL_INTERVAL
 			// ceiling documented in cmd/loadtest -- this was why. 10ms
 			// is short enough that a single-message write returns
 			// promptly instead of lingering, while still leaving room
@@ -125,13 +125,13 @@ func NewPublisher(brokers []string, topic string) *Publisher {
 // together with the consumer span on the other side. See
 // kafkaHeaderCarrier for how the two ever find each other.
 func (p *Publisher) Publish(ctx context.Context, runID job.RunID, jobID job.ID) error {
-	ctx, span := tracer.Start(ctx, "orbit.runs publish",
+	ctx, span := tracer.Start(ctx, "pacer.runs publish",
 		trace.WithSpanKind(trace.SpanKindProducer),
 		trace.WithAttributes(
 			semconv.MessagingSystemKafka,
 			semconv.MessagingDestinationName(RunsTopic),
-			attribute.Int64("orbit.run_id", int64(runID)),
-			attribute.Int64("orbit.job_id", int64(jobID)),
+			attribute.Int64("pacer.run_id", int64(runID)),
+			attribute.Int64("pacer.job_id", int64(jobID)),
 		),
 	)
 	defer span.End()
@@ -243,7 +243,7 @@ func (c *Consumer) Next(ctx context.Context) (context.Context, job.RunID, func(c
 	}
 
 	msgCtx := otel.GetTextMapPropagator().Extract(ctx, kafkaHeaderCarrier{headers: &msg.Headers})
-	msgCtx, span := tracer.Start(msgCtx, "orbit.runs consume",
+	msgCtx, span := tracer.Start(msgCtx, "pacer.runs consume",
 		trace.WithSpanKind(trace.SpanKindConsumer),
 		trace.WithAttributes(
 			semconv.MessagingSystemKafka,
@@ -258,7 +258,7 @@ func (c *Consumer) Next(ctx context.Context) (context.Context, job.RunID, func(c
 		span.End()
 		return ctx, 0, nil, fmt.Errorf("queue: unmarshal: %w", err)
 	}
-	span.SetAttributes(attribute.Int64("orbit.run_id", int64(m.RunID)))
+	span.SetAttributes(attribute.Int64("pacer.run_id", int64(m.RunID)))
 
 	commit := func(ctx context.Context) error {
 		defer span.End()

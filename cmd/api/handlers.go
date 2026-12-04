@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 // newMux wires every route to a Store, the same shape cmd/scheduler and

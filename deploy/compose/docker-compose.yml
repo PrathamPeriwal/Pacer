@@ -233,7 +233,7 @@ services:
   # `--scale scheduler=2 --scale worker=3`, since a fixed host port
   # mapping can't be shared by replicas. Prometheus reaches their
   # /metrics over the compose network instead (see prometheus.yml), and
-  # ORBIT_NODE_ID/ORBIT_WORKER_ID are left unset so each replica falls
+  # PACER_NODE_ID/PACER_WORKER_ID are left unset so each replica falls
   # back to hostname-pid, which is already unique per container.
   scheduler:
     profiles: [app]
@@ -241,10 +241,10 @@ services:
       context: ../..
       dockerfile: deploy/docker/scheduler.Dockerfile
     environment:
-      ORBIT_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
-      ORBIT_ETCD_ENDPOINTS: etcd:2379
-      ORBIT_KAFKA_BROKERS: kafka:9095
-      ORBIT_OTLP_ENDPOINT: jaeger:4317
+      PACER_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
+      PACER_ETCD_ENDPOINTS: etcd:2379
+      PACER_KAFKA_BROKERS: kafka:9095
+      PACER_OTLP_ENDPOINT: jaeger:4317
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -262,10 +262,10 @@ services:
       context: ../..
       dockerfile: deploy/docker/worker.Dockerfile
     environment:
-      ORBIT_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
-      ORBIT_KAFKA_BROKERS: kafka:9095
-      ORBIT_REDIS_ADDR: redis:6379
-      ORBIT_OTLP_ENDPOINT: jaeger:4317
+      PACER_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
+      PACER_KAFKA_BROKERS: kafka:9095
+      PACER_REDIS_ADDR: redis:6379
+      PACER_OTLP_ENDPOINT: jaeger:4317
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -287,7 +287,7 @@ services:
     # the `docker inspect` output that proves it rather than asserting it.
     restart: unless-stopped
 
-  # No ORBIT_KAFKA_BROKERS/ORBIT_ETCD_ENDPOINTS here -- this service
+  # No PACER_KAFKA_BROKERS/PACER_ETCD_ENDPOINTS here -- this service
   # never imports internal/queue or internal/election, only
   # internal/store, so it has nothing to configure for either.
   #
@@ -308,8 +308,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/api.Dockerfile
     environment:
-      ORBIT_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
-      ORBIT_OTLP_ENDPOINT: jaeger:4317
+      PACER_DATABASE_URL: postgres://scheduler:scheduler@postgres:5432/scheduler?sslmode=disable
+      PACER_OTLP_ENDPOINT: jaeger:4317
     ports:
       - "8080:8080"
     depends_on:

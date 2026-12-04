@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
 func TestListJobs(t *testing.T) {

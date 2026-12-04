@@ -13,7 +13,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
 // TestMain installs a real (but non-exporting) TracerProvider and the W3C
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 }
 
 func testBrokers() []string {
-	if v := os.Getenv("ORBIT_TEST_KAFKA_BROKERS"); v != "" {
+	if v := os.Getenv("PACER_TEST_KAFKA_BROKERS"); v != "" {
 		return strings.Split(v, ",")
 	}
 	return DefaultDevBrokers
@@ -70,7 +70,7 @@ func TestPublishConsumeRoundTrip(t *testing.T) {
 	// Postgres TRUNCATE in store_test.go, just applied to a system where
 	// "truncate" isn't a real operation -- give the test its own
 	// sandboxed resource instead.
-	topic := fmt.Sprintf("orbit.runs.test.%d", time.Now().UnixNano())
+	topic := fmt.Sprintf("pacer.runs.test.%d", time.Now().UnixNano())
 
 	if err := EnsureTopic(ctx, brokers, topic, 3); err != nil {
 		t.Skipf("kafka not reachable at %v (start it: docker compose -f deploy/compose/docker-compose.yml up -d kafka): %v", brokers, err)

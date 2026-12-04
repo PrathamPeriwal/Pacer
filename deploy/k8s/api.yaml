@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: orbit-api
-  namespace: orbit
+  name: pacer-api
+  namespace: pacer
 spec:
   # 2, not N-for-a-leader-standby-split like the scheduler: this service
   # has no leadership concept at all -- every replica independently
@@ -13,21 +13,21 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: orbit-api
+      app: pacer-api
   template:
     metadata:
       labels:
-        app: orbit-api
+        app: pacer-api
     spec:
       containers:
         - name: api
-          image: orbit-api:dev
+          image: pacer-api:dev
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
-                name: orbit-config
+                name: pacer-config
             - secretRef:
-                name: orbit-db-credentials
+                name: pacer-db-credentials
           ports:
             - name: http
               containerPort: 8080
@@ -59,13 +59,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: orbit-api
-  namespace: orbit
+  name: pacer-api
+  namespace: pacer
   labels:
-    app: orbit-api
+    app: pacer-api
 spec:
   selector:
-    app: orbit-api
+    app: pacer-api
   ports:
     - name: http
       port: 8080

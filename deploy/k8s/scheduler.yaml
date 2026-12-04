@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: orbit-scheduler
-  namespace: orbit
+  name: pacer-scheduler
+  namespace: pacer
 spec:
   # 2 replicas on purpose, not 1: this is the actual point of running the
   # scheduler under a ReplicaSet at all. internal/election's etcd campaign
@@ -17,31 +17,31 @@ spec:
   replicas: 2
   selector:
     matchLabels:
-      app: orbit-scheduler
+      app: pacer-scheduler
   template:
     metadata:
       labels:
-        app: orbit-scheduler
+        app: pacer-scheduler
     spec:
       containers:
         - name: scheduler
-          image: orbit-scheduler:dev
+          image: pacer-scheduler:dev
           imagePullPolicy: IfNotPresent
           env:
             # The Downward API surfaces the Pod's own name into an env var
             # -- no other way for a container to know what Kubernetes
-            # named it. Used as ORBIT_NODE_ID so etcd's election log and
+            # named it. Used as PACER_NODE_ID so etcd's election log and
             # this project's own log lines both show which real Pod is
             # leader at any moment, not an opaque random ID.
-            - name: ORBIT_NODE_ID
+            - name: PACER_NODE_ID
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
           envFrom:
             - configMapRef:
-                name: orbit-config
+                name: pacer-config
             - secretRef:
-                name: orbit-db-credentials
+                name: pacer-db-credentials
           ports:
             - name: metrics
               containerPort: 9101
@@ -84,13 +84,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: orbit-scheduler
-  namespace: orbit
+  name: pacer-scheduler
+  namespace: pacer
   labels:
-    app: orbit-scheduler
+    app: pacer-scheduler
 spec:
   selector:
-    app: orbit-scheduler
+    app: pacer-scheduler
   ports:
     - name: metrics
       port: 9101
@@ -104,10 +104,10 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: orbit-scheduler
-  namespace: orbit
+  name: pacer-scheduler
+  namespace: pacer
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app: orbit-scheduler
+      app: pacer-scheduler

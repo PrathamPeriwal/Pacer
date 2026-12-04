@@ -26,7 +26,7 @@ jobs:
     # Host ports deliberately match deploy/compose/docker-compose.yml
     # (5433 / 6380 / 19092), so store.DefaultDevDSN, ratelimit.
     # DefaultDevAddr and queue.DefaultDevBrokers resolve here exactly as
-    # they do locally -- no ORBIT_TEST_* overrides needed, and a drifting
+    # they do locally -- no PACER_TEST_* overrides needed, and a drifting
     # default breaks CI loudly instead of quietly testing a stale address.
     services:
       postgres:
@@ -70,7 +70,7 @@ jobs:
           ETCD_INITIAL_ADVERTISE_PEER_URLS: http://127.0.0.1:2380
           ETCD_INITIAL_CLUSTER: default=http://127.0.0.1:2380
           ETCD_INITIAL_CLUSTER_STATE: new
-          ETCD_INITIAL_CLUSTER_TOKEN: orbit-ci
+          ETCD_INITIAL_CLUSTER_TOKEN: pacer-ci
         ports:
           - 2379:2379
         # No health options: `--health-cmd` runs through a shell and this
@@ -173,10 +173,10 @@ jobs:
       # single-threaded test run and fails in production.
       - name: go test
         env:
-          ORBIT_TEST_DATABASE_URL: postgres://scheduler:scheduler@127.0.0.1:5433/scheduler?sslmode=disable
-          ORBIT_TEST_KAFKA_BROKERS: 127.0.0.1:19092
-          ORBIT_TEST_REDIS_ADDR: 127.0.0.1:6380
-          ORBIT_TEST_ETCD_ENDPOINTS: 127.0.0.1:2379
+          PACER_TEST_DATABASE_URL: postgres://scheduler:scheduler@127.0.0.1:5433/scheduler?sslmode=disable
+          PACER_TEST_KAFKA_BROKERS: 127.0.0.1:19092
+          PACER_TEST_REDIS_ADDR: 127.0.0.1:6380
+          PACER_TEST_ETCD_ENDPOINTS: 127.0.0.1:2379
         run: go test -race -count=1 ./...
 
       # Runs only when the tests failed. Service containers are ordinary
@@ -233,10 +233,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build scheduler image
-        run: docker build -f deploy/docker/scheduler.Dockerfile -t orbit-scheduler:ci .
+        run: docker build -f deploy/docker/scheduler.Dockerfile -t pacer-scheduler:ci .
 
       - name: Build worker image
-        run: docker build -f deploy/docker/worker.Dockerfile -t orbit-worker:ci .
+        run: docker build -f deploy/docker/worker.Dockerfile -t pacer-worker:ci .
 
       - name: Build api image
-        run: docker build -f deploy/docker/api.Dockerfile -t orbit-api:ci .
+        run: docker build -f deploy/docker/api.Dockerfile -t pacer-api:ci .

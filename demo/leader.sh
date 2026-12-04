@@ -13,8 +13,8 @@
 # mapping back to a container name possible at all.
 set -euo pipefail
 
-etcd_container=${ORBIT_ETCD_CONTAINER:-compose-etcd-1}
-key=${ORBIT_ELECTION_KEY:-/orbit/scheduler-leader/}
+etcd_container=${PACER_ETCD_CONTAINER:-compose-etcd-1}
+key=${PACER_ELECTION_KEY:-/pacer/scheduler-leader/}
 
 node=$(docker exec "$etcd_container" etcdctl get --prefix --print-value-only "$key" | head -1)
 

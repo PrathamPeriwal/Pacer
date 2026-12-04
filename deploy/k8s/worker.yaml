@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: orbit-worker
-  namespace: orbit
+  name: pacer-worker
+  namespace: pacer
 spec:
   # 3 to start -- unlike the scheduler, every worker replica does real
   # work simultaneously (Kafka's consumer-group partition assignment and
@@ -12,30 +12,30 @@ spec:
   replicas: 3
   selector:
     matchLabels:
-      app: orbit-worker
+      app: pacer-worker
   template:
     metadata:
       labels:
-        app: orbit-worker
+        app: pacer-worker
     spec:
       containers:
         - name: worker
-          image: orbit-worker:dev
+          image: pacer-worker:dev
           imagePullPolicy: IfNotPresent
           env:
-            - name: ORBIT_WORKER_ID
+            - name: PACER_WORKER_ID
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
           envFrom:
             - configMapRef:
-                name: orbit-config
+                name: pacer-config
             - secretRef:
-                name: orbit-db-credentials
+                name: pacer-db-credentials
           ports:
             - name: metrics
               containerPort: 9102
-          # Same split as orbit-scheduler.yaml: /healthz checks nothing
+          # Same split as pacer-scheduler.yaml: /healthz checks nothing
           # but itself so a dependency outage can't get the container
           # killed, /readyz pings Postgres.
           #
@@ -68,13 +68,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: orbit-worker
-  namespace: orbit
+  name: pacer-worker
+  namespace: pacer
   labels:
-    app: orbit-worker
+    app: pacer-worker
 spec:
   selector:
-    app: orbit-worker
+    app: pacer-worker
   ports:
     - name: metrics
       port: 9102
@@ -92,13 +92,13 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: orbit-worker
-  namespace: orbit
+  name: pacer-worker
+  namespace: pacer
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: orbit-worker
+    name: pacer-worker
   minReplicas: 2
   maxReplicas: 10
   metrics:

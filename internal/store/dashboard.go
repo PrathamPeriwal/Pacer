@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
 // JobSummary is the read-only projection of a Job that cmd/tui displays.

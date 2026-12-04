@@ -8,10 +8,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
-// model is orbit-dashboard's single tea.Model. It's intentionally one
+// model is pacer-dashboard's single tea.Model. It's intentionally one
 // screen, no navigation between views -- see cmd/tui/main.go's doc comment
 // for why: this phase's scope is "show live state," not "build an admin
 // console."

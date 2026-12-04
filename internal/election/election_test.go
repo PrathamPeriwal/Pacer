@@ -11,14 +11,14 @@ import (
 
 func TestResignHandsOffLeadership(t *testing.T) {
 	endpoints := []string{"localhost:2379"}
-	if v := os.Getenv("ORBIT_TEST_ETCD_ENDPOINTS"); v != "" {
+	if v := os.Getenv("PACER_TEST_ETCD_ENDPOINTS"); v != "" {
 		endpoints = strings.Split(v, ",")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	key := fmt.Sprintf("/orbit/election-test/%d/", time.Now().UnixNano())
+	key := fmt.Sprintf("/pacer/election-test/%d/", time.Now().UnixNano())
 	a, err := New(ctx, endpoints, key, 10*time.Second)
 	if err != nil {
 		t.Skipf("etcd not reachable at %v (start it: docker compose -f deploy/compose/docker-compose.yml up -d etcd): %v", endpoints, err)

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 // newTestStore mirrors internal/store's own test helper -- same
@@ -21,7 +21,7 @@ import (
 func newTestStore(t *testing.T) *store.Store {
 	t.Helper()
 
-	dsn := os.Getenv("ORBIT_TEST_DATABASE_URL")
+	dsn := os.Getenv("PACER_TEST_DATABASE_URL")
 	if dsn == "" {
 		dsn = store.DefaultDevDSN
 	}

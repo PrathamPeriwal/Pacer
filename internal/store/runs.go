@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/metrics"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/metrics"
 )
 
 // ErrStale is returned by CompleteRun/FailRun when the update didn't

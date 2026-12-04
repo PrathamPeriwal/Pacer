@@ -7,7 +7,7 @@
 //	execution        = finished_at - started_at       (execute() itself)
 //
 // Not k6: k6 measures request/response latency over a network protocol,
-// and nothing in orbit's own due-to-completed path is an HTTP request --
+// and nothing in pacer's own due-to-completed path is an HTTP request --
 // it spans a Postgres poll, an outbox dispatch, and a Kafka hop. Using k6
 // here would mean either building cmd/api (a whole deferred phase) just to
 // give it something to call, or pointing it at /metrics, which measures
@@ -26,28 +26,28 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/env"
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/env"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 func main() {
-	dsn := env.Or("ORBIT_DATABASE_URL", store.DefaultDevDSN)
-	n := env.IntOr("ORBIT_LOADTEST_JOBS", 1000)
+	dsn := env.Or("PACER_DATABASE_URL", store.DefaultDevDSN)
+	n := env.IntOr("PACER_LOADTEST_JOBS", 1000)
 	// Spread across many tenants, not one: internal/ratelimit caps each
-	// tenant at ORBIT_RATE_LIMIT_PER_TENANT (default 10/s). Seeding all N
+	// tenant at PACER_RATE_LIMIT_PER_TENANT (default 10/s). Seeding all N
 	// jobs under a single tenant would measure that cap, not the
 	// scheduler/worker pipeline's real throughput -- a single-tenant run
 	// is its own, separate, useful measurement (see README), not this
 	// one's default.
-	numTenants := env.IntOr("ORBIT_LOADTEST_TENANTS", 20)
-	timeout := env.DurationOr("ORBIT_LOADTEST_TIMEOUT", 3*time.Minute)
+	numTenants := env.IntOr("PACER_LOADTEST_TENANTS", 20)
+	timeout := env.DurationOr("PACER_LOADTEST_TIMEOUT", 3*time.Minute)
 	// Printed alongside the results, not just used -- the whole point of
-	// stating these is that ORBIT_BATCH_SIZE/ORBIT_POLL_INTERVAL bound
+	// stating these is that PACER_BATCH_SIZE/PACER_POLL_INTERVAL bound
 	// materialize throughput BY CONSTRUCTION (batch_size runs picked up
 	// per poll_interval). A P99 quoted without them is unfalsifiable.
-	pollInterval := env.DurationOr("ORBIT_POLL_INTERVAL", 5*time.Second)
-	batchSize := env.IntOr("ORBIT_BATCH_SIZE", 50)
+	pollInterval := env.DurationOr("PACER_POLL_INTERVAL", 5*time.Second)
+	batchSize := env.IntOr("PACER_BATCH_SIZE", 50)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -161,7 +161,7 @@ func report(batchPrefix string, seeded int, runs []job.Run) {
 	}
 
 	fmt.Println()
-	fmt.Println("=== orbit load test report ===")
+	fmt.Println("=== pacer load test report ===")
 	fmt.Printf("batch:               %s\n", batchPrefix)
 	fmt.Printf("seeded:              %d\n", seeded)
 	fmt.Printf("materialized:        %d\n", len(runs))

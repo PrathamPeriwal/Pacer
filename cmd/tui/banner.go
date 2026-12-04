@@ -6,7 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// bannerLines is "ORBIT" rendered as ASCII art (figlet, "slant" font),
+// bannerLines is "PACER" rendered as ASCII art (figlet, "slant" font),
 // baked in at compile time rather than generated at runtime. The project
 // name never changes, so there's nothing to gain from pulling in a
 // runtime ASCII-art library just to redraw the same six lines every

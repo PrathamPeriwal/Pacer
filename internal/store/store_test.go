@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
 )
 
 // newTestStore is a small test helper -- unexported, lives only in _test.go
@@ -16,7 +16,7 @@ import (
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
 
-	dsn := os.Getenv("ORBIT_TEST_DATABASE_URL")
+	dsn := os.Getenv("PACER_TEST_DATABASE_URL")
 	if dsn == "" {
 		dsn = DefaultDevDSN
 	}

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 func TestExecuteDemoPayload(t *testing.T) {
@@ -114,7 +114,7 @@ func TestWebhookConflictCountsAsDelivered(t *testing.T) {
 
 func newWorkerStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("ORBIT_TEST_DATABASE_URL")
+	dsn := os.Getenv("PACER_TEST_DATABASE_URL")
 	if dsn == "" {
 		dsn = store.DefaultDevDSN
 	}

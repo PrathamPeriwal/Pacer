@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 // webhookClient does not follow redirects. A 3xx is a failed delivery, not

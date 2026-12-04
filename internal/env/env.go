@@ -1,4 +1,4 @@
-// Package env holds the ORBIT_* config-parsing helpers every cmd/*/main.go
+// Package env holds the PACER_* config-parsing helpers every cmd/*/main.go
 // needs, so they're defined once instead of copy-pasted five times.
 package env
 

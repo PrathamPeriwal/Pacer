@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PrathamPeriwal/orbit/internal/job"
-	"github.com/PrathamPeriwal/orbit/internal/store"
+	"github.com/PrathamPeriwal/Pacer/internal/job"
+	"github.com/PrathamPeriwal/Pacer/internal/store"
 )
 
 func TestNextRunLabel(t *testing.T) {

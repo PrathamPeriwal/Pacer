@@ -1,4 +1,4 @@
-// Package tracing is orbit's only place that imports the OpenTelemetry SDK
+// Package tracing is pacer's only place that imports the OpenTelemetry SDK
 // directly -- same containment principle as internal/metrics for
 // Prometheus, with the same documented exception: the OpenTelemetry API
 // (as opposed to the SDK setup this package owns) is designed to be called

@@ -9,11 +9,11 @@ scrape_configs:
   # Docker's own hostname for "the machine running the containers", wired
   # up below via extra_hosts so it also works on Linux Docker Engine, not
   # just Docker Desktop (where it's automatic).
-  - job_name: orbit-scheduler
+  - job_name: pacer-scheduler
     static_configs:
       - targets: ["host.docker.internal:9101"]
 
-  - job_name: orbit-worker
+  - job_name: pacer-worker
     static_configs:
       - targets: ["host.docker.internal:9102"]
 
@@ -33,13 +33,13 @@ scrape_configs:
   # every 5s and keeps one Prometheus config correct for both the host
   # `go run` workflow and the containerised one, instead of two configs
   # that drift.
-  - job_name: orbit-scheduler-compose
+  - job_name: pacer-scheduler-compose
     dns_sd_configs:
       - names: ["scheduler"]
         type: A
         port: 9101
 
-  - job_name: orbit-worker-compose
+  - job_name: pacer-worker-compose
     dns_sd_configs:
       - names: ["worker"]
         type: A

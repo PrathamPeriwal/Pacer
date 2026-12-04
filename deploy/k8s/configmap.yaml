@@ -13,23 +13,23 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: orbit-config
-  namespace: orbit
+  name: pacer-config
+  namespace: pacer
 data:
-  ORBIT_ETCD_ENDPOINTS: "host.docker.internal:2379"
-  ORBIT_ELECTION_KEY: "/orbit/scheduler-leader/"
-  ORBIT_ELECTION_TTL: "10s"
+  PACER_ETCD_ENDPOINTS: "host.docker.internal:2379"
+  PACER_ELECTION_KEY: "/pacer/scheduler-leader/"
+  PACER_ELECTION_TTL: "10s"
   # 19094, not 19092: Kafka's compose config advertises a SEPARATE K8S
   # listener on this port specifically for clients reaching in via
   # host.docker.internal (see docker-compose.yml's kafka service comment
   # for why one advertised address can't serve both host processes and
   # k8s pods).
-  ORBIT_KAFKA_BROKERS: "host.docker.internal:19094"
-  ORBIT_KAFKA_PARTITIONS: "3"
-  ORBIT_KAFKA_GROUP: "orbit-workers"
-  ORBIT_REDIS_ADDR: "host.docker.internal:6380"
-  ORBIT_RATE_LIMIT_PER_TENANT: "10"
-  ORBIT_OTLP_ENDPOINT: "host.docker.internal:4317"
-  ORBIT_POLL_INTERVAL: "5s"
-  ORBIT_LEASE: "30s"
-  ORBIT_SWEEP_INTERVAL: "30s"
+  PACER_KAFKA_BROKERS: "host.docker.internal:19094"
+  PACER_KAFKA_PARTITIONS: "3"
+  PACER_KAFKA_GROUP: "pacer-workers"
+  PACER_REDIS_ADDR: "host.docker.internal:6380"
+  PACER_RATE_LIMIT_PER_TENANT: "10"
+  PACER_OTLP_ENDPOINT: "host.docker.internal:4317"
+  PACER_POLL_INTERVAL: "5s"
+  PACER_LEASE: "30s"
+  PACER_SWEEP_INTERVAL: "30s"

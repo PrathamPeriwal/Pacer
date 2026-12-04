@@ -36,7 +36,7 @@ const (
 //
 // Forbid skips that occurrence and moves next_run_at forward. It does not
 // cancel the run already in flight, and it does not replace the lease:
-// a single run that outlives ORBIT_LEASE can still be reaped and executed
+// a single run that outlives PACER_LEASE can still be reaped and executed
 // again. Forbid only answers "should a new scheduled instant start while
 // the previous one has not finished?"
 const (

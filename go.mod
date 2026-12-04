@@ -1,4 +1,4 @@
-module github.com/PrathamPeriwal/orbit
+module github.com/PrathamPeriwal/Pacer
 
 go 1.26.1
 
